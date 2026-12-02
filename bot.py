@@ -179,7 +179,7 @@ def send(text, dry):
 
 
 
-CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/EURUSD=X?interval=5m&range=2d"
+CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/EURUSD=X?interval=15m&range=5d"
 CHART_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chart.png")
 
 
@@ -194,17 +194,17 @@ def fetch_candles():
         if None in (o, h, l, c):
             continue
         rows.append((datetime.fromtimestamp(ts, VN), o, h, l, c))
-    return rows[-96:]  # last 8 hours of M5
+    return rows[-96:]  # last 24 hours of M15
 
 
 def make_chart(candles, now, mark=None, path=CHART_PATH):
-    """MT5-mobile style chart: white background, green/red candles, bid line. mark = news time."""
+    """MT5-mobile style M15 chart: white background, green/red candles, bid line. mark = news time."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     bg, up, dn, grid, txt = "#ffffff", "#26a69a", "#ef5350", "#e9edf2", "#5f6b7a"
-    candles = candles[-60:]  # ~5 hours of M5, phone-width
+    candles = candles[-60:]  # ~15 hours of M15, phone-width
     fig, ax = plt.subplots(figsize=(7.2, 12.8), dpi=100)
     fig.patch.set_facecolor(bg)
     ax.set_facecolor(bg)
@@ -236,7 +236,7 @@ def make_chart(candles, now, mark=None, path=CHART_PATH):
     ax.grid(color=grid, linewidth=0.8, linestyle=(0, (2, 3)))
     for sp in ax.spines.values():
         sp.set_color("#d5dbe3")
-    ax.text(0.01, 0.995, "EURUSD, M5", transform=ax.transAxes, color="#1c2733", fontsize=17, fontweight="bold", va="top")
+    ax.text(0.01, 0.995, "EURUSD, M15", transform=ax.transAxes, color="#1c2733", fontsize=17, fontweight="bold", va="top")
     ax.text(0.01, 0.968, f"Euro vs US Dollar   {now:%d %b %H:%M} GMT+7", transform=ax.transAxes, color=txt, fontsize=12, va="top")
     fig.text(0.45, 0.5, BRAND.upper(), color="#000000", alpha=0.04, fontsize=46, ha="center", va="center",
              fontweight="bold", rotation=0)
@@ -314,7 +314,7 @@ def post_news(t, evs):
     names = " + ".join(f"{e.get('country', '')} {e['title']}".strip() for e in evs)
     return (
         f"NEWS IS OUT 🔥\n\n{names}\n\n"
-        "Look at EURUSD now 👆 Don't chase the first spike. Wait for M5 candle close and let the market show direction.\n"
+        "Look at EURUSD now 👆 Don't chase the first spike. Wait for M15 candle close and let the market show direction.\n"
         "Next setup coming, stay close guys 😎"
     )
 
