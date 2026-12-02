@@ -194,53 +194,68 @@ def fetch_candles():
         if None in (o, h, l, c):
             continue
         rows.append((datetime.fromtimestamp(ts, VN), o, h, l, c))
-    return rows[-96:]  # last 24 hours of M15
+    return rows[-150:]  # enough M15 bars for MA + 120 visible
 
 
-def make_chart(candles, now, mark=None, path=CHART_PATH):
-    """MT5-mobile style M15 chart: white background, green/red candles, bid line. mark = news time."""
+def make_chart(candles, now, mark=None, path=CHART_PATH, tf_min=15):
+    """MT5-mobile dark style chart (black bg, dashed grid, teal/red candles, red MA). mark = news time."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    bg, up, dn, grid, txt = "#ffffff", "#26a69a", "#ef5350", "#e9edf2", "#5f6b7a"
-    candles = candles[-60:]  # ~15 hours of M15, phone-width
-    fig, ax = plt.subplots(figsize=(7.2, 12.8), dpi=100)
+    bg, up, dn, grid, txt, ma_col = "#000000", "#26a69a", "#ef5350", "#3a3a3a", "#e6e6e6", "#ff1a1a"
+    closes_all = [r[4] for r in candles]
+    period = 21
+    ma_all = []
+    k = 2 / (period + 1)
+    for i, c in enumerate(closes_all):
+        ma_all.append(c if i == 0 else ma_all[-1] + k * (c - ma_all[-1]))
+    n = min(120, len(candles))
+    candles, ma = candles[-n:], ma_all[-n:]
+
+    fig = plt.figure(figsize=(7.2, 12.8), dpi=150)
     fig.patch.set_facecolor(bg)
+    ax = fig.add_axes([0.0, 0.05, 0.835, 0.93])
     ax.set_facecolor(bg)
     for i, (_, o, h, l, c) in enumerate(candles):
         col = up if c >= o else dn
-        ax.vlines(i, l, h, color=col, linewidth=1.4)
-        ax.add_patch(plt.Rectangle((i - 0.33, min(o, c)), 0.66, max(abs(c - o), 0.00001), color=col))
+        ax.vlines(i, l, h, color=col, linewidth=0.8)
+        ax.add_patch(plt.Rectangle((i - 0.3, min(o, c)), 0.6, max(abs(c - o), 0.000005), color=col, linewidth=0))
+    ax.plot(range(n), ma, color=ma_col, linewidth=1.6)
+    lo = min(r[3] for r in candles); hi = max(r[2] for r in candles); pad = (hi - lo) * 0.10 or 0.0005
+    ax.set_ylim(lo - pad * 1.4, hi + pad * 1.6)
+    ax.set_xlim(-0.5, n + 0.5)
     last = candles[-1][4]
-    lo = min(r[3] for r in candles); hi = max(r[2] for r in candles); pad = (hi - lo) * 0.08 or 0.0005
-    ax.set_ylim(lo - pad, hi + pad)
-    ax.axhline(last, color=up if candles[-1][4] >= candles[-1][1] else dn, linewidth=1)
-    ax.text(1.0, last, f"{last:.5f}", transform=ax.get_yaxis_transform(), color="white", va="center",
-            ha="left", fontsize=13, fontweight="bold",
-            bbox=dict(facecolor=up if candles[-1][4] >= candles[-1][1] else dn, edgecolor="none", pad=3))
+    ax.axhline(last, color=up, linewidth=0.9)
+    left = tf_min * 60 - (now.minute * 60 + now.second) % (tf_min * 60)
+    ax.text(1.01, last, f"{last:.5f}\n{left // 60:02d}:{left % 60:02d}", transform=ax.get_yaxis_transform(),
+            color="#ffffff", va="center", ha="left", fontsize=12, linespacing=1.1,
+            bbox=dict(facecolor=up, edgecolor="none", pad=4), clip_on=False, zorder=10)
     if mark is not None:
         for i, row in enumerate(candles):
             if row[0] >= mark:
-                ax.axvline(i - 0.5, color="#1e88e5", linewidth=1.2, linestyle=(0, (4, 3)))
-                ax.text(i - 0.1, hi + pad * 0.6, "NEWS", color="#1e88e5", fontsize=13, fontweight="bold", va="top")
+                ax.axvline(i - 0.5, color="#4fa3ff", linewidth=1.1, linestyle=(0, (4, 3)))
+                ax.text(i, hi + pad * 1.2, " NEWS", color="#4fa3ff", fontsize=11, fontweight="bold", va="center")
                 break
-    step = max(1, len(candles) // 4)
-    ticks = list(range(step // 2, len(candles) - 3, step))
-    ax.set_xticks(ticks)
-    ax.set_xticklabels([candles[i][0].strftime("%d %b %H:%M") for i in ticks])
-    ax.set_xlim(-1, len(candles) + 3)
     ax.yaxis.tick_right()
+    ax.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(18))
     ax.yaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%.5f"))
-    ax.tick_params(colors=txt, labelsize=12, length=0)
-    ax.grid(color=grid, linewidth=0.8, linestyle=(0, (2, 3)))
-    for sp in ax.spines.values():
-        sp.set_color("#d5dbe3")
-    ax.text(0.01, 0.995, "EURUSD, M15", transform=ax.transAxes, color="#1c2733", fontsize=17, fontweight="bold", va="top")
-    ax.text(0.01, 0.968, f"Euro vs US Dollar   {now:%d %b %H:%M} GMT+7", transform=ax.transAxes, color=txt, fontsize=12, va="top")
-    fig.text(0.45, 0.5, BRAND.upper(), color="#000000", alpha=0.04, fontsize=46, ha="center", va="center",
-             fontweight="bold", rotation=0)
-    fig.subplots_adjust(left=0.02, right=0.80, top=0.99, bottom=0.04)
+    y0, y1 = ax.get_ylim()
+    ax.set_yticks([t for t in ax.get_yticks() if y0 < t < y1 and abs(t - last) > (y1 - y0) * 0.025])
+    step = max(1, n // 4)
+    ticks = list(range(step // 3, n - 2, step))
+    ax.set_xticks(ticks)
+    ax.set_xticklabels([candles[i][0].strftime("%-d %b %H:%M") for i in ticks])
+    ax.tick_params(colors=txt, labelsize=12, length=0, pad=6)
+    ax.grid(color=grid, linewidth=0.7, linestyle=(0, (4, 4)))
+    for side, sp in ax.spines.items():
+        sp.set_color("#5a5a5a" if side in ("right", "bottom") else bg)
+    ax.text(0.015, 0.985, "EURUSD", transform=ax.transAxes, color="#4fa3ff", fontsize=15, va="top")
+    ax.text(0.162, 0.985, f"\u25be M{tf_min}" if tf_min < 60 else "\u25be H1", transform=ax.transAxes,
+            color=txt, fontsize=15, va="top")
+    ax.text(0.015, 0.962, "Euro vs US Dollar", transform=ax.transAxes, color=txt, fontsize=14, va="top")
+    fig.text(0.42, 0.55, BRAND.upper(), color="#ffffff", alpha=0.05, fontsize=40, ha="center", va="center",
+             fontweight="bold")
     fig.savefig(path, facecolor=bg)
     plt.close(fig)
     return path
