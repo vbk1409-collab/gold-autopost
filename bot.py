@@ -198,41 +198,49 @@ def fetch_candles():
 
 
 def make_chart(candles, now, mark=None, path=CHART_PATH):
-    """Draw a dark M5 candle chart. mark = news time (vertical line)."""
+    """MT5-mobile style chart: white background, green/red candles, bid line. mark = news time."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    bg, up, dn, grid = "#0e1117", "#26a69a", "#ef5350", "#222833"
-    fig, ax = plt.subplots(figsize=(10, 5.6), dpi=110)
+    bg, up, dn, grid, txt = "#ffffff", "#26a69a", "#ef5350", "#e9edf2", "#5f6b7a"
+    candles = candles[-60:]  # ~5 hours of M5, phone-width
+    fig, ax = plt.subplots(figsize=(7.2, 12.8), dpi=100)
     fig.patch.set_facecolor(bg)
     ax.set_facecolor(bg)
     for i, (_, o, h, l, c) in enumerate(candles):
         col = up if c >= o else dn
-        ax.vlines(i, l, h, color=col, linewidth=1)
-        ax.add_patch(plt.Rectangle((i - 0.35, min(o, c)), 0.7, max(abs(c - o), 0.00002), color=col))
+        ax.vlines(i, l, h, color=col, linewidth=1.4)
+        ax.add_patch(plt.Rectangle((i - 0.33, min(o, c)), 0.66, max(abs(c - o), 0.00001), color=col))
     last = candles[-1][4]
-    ax.axhline(last, color="#f0b90b", linewidth=0.8, linestyle="--")
-    ax.text(len(candles) + 0.5, last, f" {last:.5f}", color="#0e1117", va="center", fontsize=10,
-            fontweight="bold", bbox=dict(facecolor="#f0b90b", edgecolor="none", pad=2))
+    lo = min(r[3] for r in candles); hi = max(r[2] for r in candles); pad = (hi - lo) * 0.08 or 0.0005
+    ax.set_ylim(lo - pad, hi + pad)
+    ax.axhline(last, color=up if candles[-1][4] >= candles[-1][1] else dn, linewidth=1)
+    ax.text(1.0, last, f"{last:.5f}", transform=ax.get_yaxis_transform(), color="white", va="center",
+            ha="left", fontsize=13, fontweight="bold",
+            bbox=dict(facecolor=up if candles[-1][4] >= candles[-1][1] else dn, edgecolor="none", pad=3))
     if mark is not None:
         for i, row in enumerate(candles):
             if row[0] >= mark:
-                ax.axvline(i, color="#ffffff", linewidth=0.8, alpha=0.5)
-                ax.text(i, ax.get_ylim()[1], " NEWS", color="#ffffff", alpha=0.7, va="top", fontsize=9)
+                ax.axvline(i - 0.5, color="#1e88e5", linewidth=1.2, linestyle=(0, (4, 3)))
+                ax.text(i - 0.1, hi + pad * 0.6, "NEWS", color="#1e88e5", fontsize=13, fontweight="bold", va="top")
                 break
-    step = max(1, len(candles) // 8)
-    ax.set_xticks(range(0, len(candles), step))
-    ax.set_xticklabels([candles[i][0].strftime("%H:%M") for i in range(0, len(candles), step)])
-    ax.set_xlim(-1, len(candles) + 6)
-    ax.tick_params(colors="#9aa4b2", labelsize=9)
+    step = max(1, len(candles) // 4)
+    ticks = list(range(step // 2, len(candles) - 3, step))
+    ax.set_xticks(ticks)
+    ax.set_xticklabels([candles[i][0].strftime("%d %b %H:%M") for i in ticks])
+    ax.set_xlim(-1, len(candles) + 3)
     ax.yaxis.tick_right()
-    ax.grid(color=grid, linewidth=0.6)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%.5f"))
+    ax.tick_params(colors=txt, labelsize=12, length=0)
+    ax.grid(color=grid, linewidth=0.8, linestyle=(0, (2, 3)))
     for sp in ax.spines.values():
-        sp.set_visible(False)
-    ax.set_title(f"EURUSD  M5   {now:%d/%m %H:%M} GMT+7", color="#e6e6e6", loc="left", fontsize=12, fontweight="bold")
-    fig.text(0.5, 0.5, BRAND.upper(), color="#ffffff", alpha=0.05, fontsize=48, ha="center", va="center", fontweight="bold")
-    fig.tight_layout()
+        sp.set_color("#d5dbe3")
+    ax.text(0.01, 0.995, "EURUSD, M5", transform=ax.transAxes, color="#1c2733", fontsize=17, fontweight="bold", va="top")
+    ax.text(0.01, 0.968, f"Euro vs US Dollar   {now:%d %b %H:%M} GMT+7", transform=ax.transAxes, color=txt, fontsize=12, va="top")
+    fig.text(0.45, 0.5, BRAND.upper(), color="#000000", alpha=0.04, fontsize=46, ha="center", va="center",
+             fontweight="bold", rotation=0)
+    fig.subplots_adjust(left=0.02, right=0.80, top=0.99, bottom=0.04)
     fig.savefig(path, facecolor=bg)
     plt.close(fig)
     return path
