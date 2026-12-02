@@ -84,12 +84,30 @@ NEWS_NOTES = [
     ("PCE", "Fed's favorite inflation gauge. Big one for the Dollar."),
 ]
 
-FILLER_SLOTS = [  # (HH:MM VN time, key, template list)
+POLL = [
+    "Which way for EURUSD today guys ? 🤔\n\n🔥 = BUY\n👀 = SELL\n\nDrop your reaction 👇",
+    "Quick poll guys 👇\nEURUSD next 100 pips: up or down ?\n\n❤ = UP\n😎 = DOWN",
+    "Tell me guys, are you in profit this week ? 🏆\nReact ❤ if yes, 💪 if still working on it",
+]
+TIPS = [
+    "TRADING TIP 💡\n\nNever move your SL further away. If the setup is wrong, accept it and wait for the next one.",
+    "TRADING TIP 💡\n\nTake partial profit at TP1 and move SL to breakeven. Free trade, zero stress 😎",
+    "TRADING TIP 💡\n\nNo trading 15 mins before and after red news. Spreads widen and stops get hunted.",
+    "TRADING TIP 💡\n\nThe best trades come from patience, not from screen time. Wait for your level 👀",
+    "TRADING TIP 💡\n\nRisk the same % on every trade. Consistency in risk = consistency in results 🔥",
+]
+
+FILLER_SLOTS = [  # (HH:MM VN time, key, template list or "chart")
     ("07:30", "morning", MORNING),
-    ("12:00", "mindset", MINDSET),
+    ("09:00", "chart_asia", "chart"),
+    ("11:00", "mindset", MINDSET),
+    ("13:00", "poll", POLL),
     ("14:00", "london", LONDON),
+    ("15:30", "chart_london", "chart"),
     ("17:30", "feedback", FEEDBACK),
+    ("18:30", "tip", TIPS),
     ("19:00", "newyork", NEWYORK),
+    ("20:45", "chart_ny", "chart"),
     ("22:45", "goodnight", GOODNIGHT),
 ]
 
@@ -301,6 +319,45 @@ def send_with_chart(text, now, dry, mark=None):
 
 
 # ---------------------------------------------------------------- posts
+CHART_INTRO = {
+    "chart_asia": "EURUSD M15 morning view 👀",
+    "chart_london": "EURUSD M15 London update 🔥",
+    "chart_ny": "EURUSD M15 New York update 😎",
+}
+
+
+def chart_update(key, now, dry):
+    """Market update with chart; text is built only from the real candles."""
+    try:
+        candles = fetch_candles()
+    except Exception as ex:  # noqa: BLE001
+        print("candles failed:", ex, file=sys.stderr)
+        return False
+    if len(candles) < 30:
+        return False
+    k = 2 / 22
+    ma = candles[0][4]
+    for r in candles:
+        ma = ma + k * (r[4] - ma)
+    last = candles[-1][4]
+    recent = candles[-32:]  # last ~8 hours
+    hi = max(r[2] for r in recent)
+    lo = min(r[3] for r in recent)
+    move = (last - recent[0][1]) * 10000
+    side = "above" if last > ma else "below"
+    bias = "Buyers in control for now 🔥" if last > ma else "Sellers in control for now 👀"
+    text = (
+        f"{CHART_INTRO.get(key, 'EURUSD M15 update 👀')}\n\n"
+        f"Price: {last:.5f}\n"
+        f"Last 8h range: {lo:.5f} – {hi:.5f}\n"
+        f"Move last 8h: {move:+.0f} pips\n\n"
+        f"Price is {side} the MA. {bias}\n"
+        "Stay close guys, setups coming 💪"
+    )
+    path = make_chart(candles, now)
+    return send_photo(path, text, dry)
+
+
 def morning_brief(today_news, now):
     text = fill(pick(MORNING, now), now)
     if today_news:
@@ -366,13 +423,16 @@ def tick(now, events, state, dry):
             late = (now - slot).total_seconds() / 60
             k = f"{key}:{today}"
             if 0 <= late <= FILLER_WINDOW_MIN and k not in sent:
-                if key == "morning":
-                    text = morning_brief(today_news, now)
+                if options == "chart":
+                    ok = chart_update(key, now, dry)
+                elif key == "morning":
+                    ok = send(morning_brief(today_news, now), dry)
                 else:
-                    text = fill(pick(options, now), now)
-                if send(text, dry):
+                    ok = send(fill(pick(options, now), now), dry)
+                if ok:
                     sent[k] = today
                     posted += 1
+                break  # at most one filler per tick, spreads posts out
     return posted
 
 
