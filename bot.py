@@ -1,4 +1,4 @@
-"""Gold group auto-poster: daily filler posts + USD high-impact news posts.
+"""EURUSD channel auto-poster: daily filler posts + USD/EUR high-impact news posts.
 
 Run once per cron tick (GitHub Actions) or in a loop on your PC:
     python bot.py            # one tick
@@ -31,7 +31,7 @@ FILLER_WINDOW_MIN = 90 # filler slot can still go out up to 90 min late
 
 # ---------------------------------------------------------------- templates
 MORNING = [
-    "Good morning guys ☀️\nGold market is open. Stay ready, setups coming today 🔥",
+    "Good morning guys ☀️\nEURUSD is moving. Stay ready, setups coming today 🔥",
     "Morning guys ☕\nNew day, new pips. Who is ready ? 👀",
     "Good morning team ❤\nFocus, discipline, profit. Let's go 🔥",
 ]
@@ -45,12 +45,12 @@ MINDSET = [
 LONDON = [
     "London session is coming. All good ? 👀",
     "London opens soon guys. Ready for next one ? 👀",
-    "Big money waking up in London 🔥\nHit your reaction if you're ready !",
+    "Big money waking up in London 🔥\nEURUSD best hours start now. Hit your reaction if you're ready !",
 ]
 NEWYORK = [
     "New York session tonight. Who is ready ? Drop a 🔥",
     "NY session loading... 👀\nCome on guys, hit your reaction let's hit {gate} reactions before we start !",
-    "Volatility time is coming with New York 😎\nStay close, guys !",
+    "Volatility time is coming with New York 😎\nEURUSD will wake up. Stay close, guys !",
 ]
 GOODNIGHT = [
     "That's all for today, guys. Take care and see you tomorrow ! ❤",
@@ -62,21 +62,26 @@ FEEDBACK = [
     "{brand} need {fb} more feedbacks before we continue ? 👀\nSend to {admin} 👇",
 ]
 
-# Short "why it matters for gold" notes, matched by keyword in the event title
+# Short "why it matters for EURUSD" notes, matched by keyword in the event title
 NEWS_NOTES = [
-    ("Non-Farm", "NFP is the biggest monthly mover for Gold. Spikes of 200-400 pips are normal."),
-    ("CPI", "Inflation data. Hot CPI = strong USD = Gold usually drops. Soft CPI = Gold up."),
-    ("PPI", "Producer inflation. Can push Gold fast in both directions."),
-    ("Federal Funds Rate", "Fed rate decision. Gold can move hard on any surprise or tone change."),
-    ("FOMC", "Fed day. Expect wild spikes on Gold. Stay careful guys."),
-    ("Powell", "Powell speaking. Every word can move Gold."),
-    ("Unemployment Claims", "Jobless claims. Usually a quick spike on Gold."),
-    ("Unemployment Rate", "Job market health. Moves USD and Gold together with NFP."),
-    ("GDP", "US growth data. Strong GDP = strong USD = pressure on Gold."),
-    ("Retail Sales", "Consumer spending. Can shake Gold for 100+ pips."),
-    ("ISM", "Business activity. Watch for a fast move on Gold."),
+    ("Non-Farm", "NFP is the biggest monthly mover for EURUSD. 50-100 pip spikes are normal."),
+    ("CPI", "Inflation data. Hot number = strong currency. EURUSD can jump 40-80 pips."),
+    ("PPI", "Producer inflation. Can push EURUSD fast in both directions."),
+    ("Federal Funds Rate", "Fed rate decision. EURUSD can move hard on any surprise or tone change."),
+    ("FOMC", "Fed day. Expect wild spikes on EURUSD. Stay careful guys."),
+    ("Powell", "Powell speaking. Every word can move the Dollar."),
+    ("Main Refinancing Rate", "ECB rate decision. The biggest event for the Euro."),
+    ("Monetary Policy", "ECB statement. Euro can swing hard."),
+    ("ECB Press Conference", "ECB press conference. Lagarde's tone drives EURUSD."),
+    ("Lagarde", "Lagarde speaking. Watch the Euro closely."),
+    ("PMI", "Business activity. Quick 20-40 pip move on EURUSD possible."),
+    ("Unemployment Claims", "Jobless claims. Usually a quick spike on EURUSD."),
+    ("Unemployment Rate", "Job market health. Moves the Dollar together with NFP."),
+    ("GDP", "Growth data. Strong number = strong currency."),
+    ("Retail Sales", "Consumer spending. Can shake EURUSD for 30-60 pips."),
+    ("ISM", "Business activity. Watch for a fast move on EURUSD."),
     ("JOLTS", "Job openings. Labor market signal for the Fed."),
-    ("PCE", "Fed's favorite inflation gauge. Big one for Gold."),
+    ("PCE", "Fed's favorite inflation gauge. Big one for the Dollar."),
 ]
 
 FILLER_SLOTS = [  # (HH:MM VN time, key, template list)
@@ -123,7 +128,7 @@ def fetch_calendar():
 def usd_red_news(events):
     out = []
     for e in events:
-        if e.get("country") != "USD" or e.get("impact") != "High":
+        if e.get("country") not in ("USD", "EUR") or e.get("impact") != "High":
             continue
         try:
             t = datetime.fromisoformat(e["date"]).astimezone(VN)
@@ -144,11 +149,11 @@ def note_for(titles):
     for key, note in NEWS_NOTES:
         if any(key.lower() in t.lower() for t in titles):
             return note
-    return "High impact USD news. Gold can spike both ways."
+    return "High impact news. EURUSD can spike both ways."
 
 
 def fmt_event(e):
-    line = f"• {e['title']}"
+    line = f"• {e.get('country', '')} {e['title']}".replace("•  ", "• ")
     parts = []
     if e.get("actual"):
         parts.append(f"Actual: {e['actual']}")
@@ -174,7 +179,7 @@ def send(text, dry):
 
 
 
-CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?interval=5m&range=2d"
+CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/EURUSD=X?interval=5m&range=2d"
 CHART_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chart.png")
 
 
@@ -205,10 +210,10 @@ def make_chart(candles, now, mark=None, path=CHART_PATH):
     for i, (_, o, h, l, c) in enumerate(candles):
         col = up if c >= o else dn
         ax.vlines(i, l, h, color=col, linewidth=1)
-        ax.add_patch(plt.Rectangle((i - 0.35, min(o, c)), 0.7, max(abs(c - o), 0.05), color=col))
+        ax.add_patch(plt.Rectangle((i - 0.35, min(o, c)), 0.7, max(abs(c - o), 0.00002), color=col))
     last = candles[-1][4]
     ax.axhline(last, color="#f0b90b", linewidth=0.8, linestyle="--")
-    ax.text(len(candles) + 0.5, last, f" {last:.2f}", color="#0e1117", va="center", fontsize=10,
+    ax.text(len(candles) + 0.5, last, f" {last:.5f}", color="#0e1117", va="center", fontsize=10,
             fontweight="bold", bbox=dict(facecolor="#f0b90b", edgecolor="none", pad=2))
     if mark is not None:
         for i, row in enumerate(candles):
@@ -225,7 +230,7 @@ def make_chart(candles, now, mark=None, path=CHART_PATH):
     ax.grid(color=grid, linewidth=0.6)
     for sp in ax.spines.values():
         sp.set_visible(False)
-    ax.set_title(f"GOLD  M5   {now:%d/%m %H:%M} GMT+7", color="#e6e6e6", loc="left", fontsize=12, fontweight="bold")
+    ax.set_title(f"EURUSD  M5   {now:%d/%m %H:%M} GMT+7", color="#e6e6e6", loc="left", fontsize=12, fontweight="bold")
     fig.text(0.5, 0.5, BRAND.upper(), color="#ffffff", alpha=0.05, fontsize=48, ha="center", va="center", fontweight="bold")
     fig.tight_layout()
     fig.savefig(path, facecolor=bg)
@@ -276,14 +281,14 @@ def send_with_chart(text, now, dry, mark=None):
 def morning_brief(today_news, now):
     text = fill(pick(MORNING, now), now)
     if today_news:
-        lines = ["", "", "📅 RED NEWS TODAY (USD, GMT+7):"]
+        lines = ["", "", "📅 RED NEWS TODAY (USD & EUR, GMT+7):"]
         for t, evs in group_by_time(today_news):
             for e in evs:
-                lines.append(f"{t:%H:%M}{' (tonight)' if t.date() > now.date() else ''} – {e['title']}")
+                lines.append(f"{t:%H:%M}{' (tonight)' if t.date() > now.date() else ''} – {e.get('country', '')} {e['title']}")
         lines.append("\nCareful around these times guys 👀")
         text += "\n".join(lines)
     else:
-        text += "\n\nNo red USD news today. Clean technical day 😎"
+        text += "\n\nNo red news today for EURUSD. Clean technical day 😎"
     return text
 
 
@@ -298,10 +303,10 @@ def pre_news(t, evs):
 
 
 def post_news(t, evs):
-    names = " + ".join(e["title"] for e in evs)
+    names = " + ".join(f"{e.get('country', '')} {e['title']}".strip() for e in evs)
     return (
         f"NEWS IS OUT 🔥\n\n{names}\n\n"
-        "Look at Gold now 👆 Don't chase the first spike. Wait for M5 candle close and let the market show direction.\n"
+        "Look at EURUSD now 👆 Don't chase the first spike. Wait for M5 candle close and let the market show direction.\n"
         "Next setup coming, stay close guys 😎"
     )
 
@@ -330,7 +335,7 @@ def tick(now, events, state, dry):
                 sent[key_post] = today
                 posted += 1
 
-    # 2) filler posts (Mon-Fri only; gold is closed on weekends)
+    # 2) filler posts (Mon-Fri only; forex is closed on weekends)
     if weekday < 5:
         for hhmm, key, options in FILLER_SLOTS:
             h, m = map(int, hhmm.split(":"))
